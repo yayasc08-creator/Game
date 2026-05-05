@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JS Driving Game</title>
+    <style>
+        body { margin: 0; background: #222; font-family: 'Arial', sans-serif; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; color: white; }
+        #gameCanvas { background: #444; border: 4px solid #fff; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        .ui { position: absolute; top: 20px; left: 20px; pointer-events: none; }
+        #gameOver { position: absolute; text-align: center; display: none; }
+        button { padding: 10px 20px; font-size: 18px; cursor: pointer; background: #e74c3c; color: white; border: none; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="ui">
+        <h1>Score: <span id="scoreVal">0</span></h1>
+    </div>
+
+    <div id="gameOver">
+        <h1>CRASHED!</h1>
+        <button onclick="resetGame()">Restart Race</button>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreElement = document.getElementById('scoreVal');
+    const gameOverScreen = document.getElementById('gameOver');
+
+    // Configuration
+    canvas.width = 400;
+    canvas.height = 600;
+    const laneWidth = canvas.width / 3;
+    let gameActive = true;
+    let score = 0;
+    let speed = 5;
+
+    // Player Car
+    const player = {
+        x: canvas.width / 2 - 25,
+        y: canvas.height - 100,
+        w: 50,
+        h: 80,
+        color: '#3498db',
+        lane: 1 // 0: left, 1: center, 2: right
+    };
+
+    // Obstacles
+    let enemies = [];
+
+    function createEnemy() {
+        const lane = Math.floor(Math.random() * 3);
+        enemies.push({
+            x: lane * laneWidth + (laneWidth/2 - 25),
+            y: -100,
+            w: 50,
+            h: 80,
+            color: '#e74c3c'
+        });
+    }
+
+    // Controls
+    window.addEventListener('keydown', (e) => {
+        if (!gameActive) return;
+        if (e.key === 'ArrowLeft' && player.lane > 0) player.lane--;
+        if (e.key === 'ArrowRight' && player.lane < 2) player.lane++;
+    });
+
+    function resetGame() {
+        enemies = [];
+        score = 0;
+        speed = 5;
+        player.lane = 1;
+        gameActive = true;
+        gameOverScreen.style.display = 'none';
+        scoreElement.innerText = score;
+        update();
+    }
+
+    function update() {
+        if (!gameActive) return;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Draw Road Lines
+        ctx.strokeStyle = '#fff';
+        ctx.setLineDash([20, 20]);
+        ctx.beginPath();
+        ctx.moveTo(laneWidth, 0); ctx.lineTo(laneWidth, canvas.height);
+        ctx.moveTo(laneWidth * 2, 0); ctx.lineTo(laneWidth * 2, canvas.height);
+        ctx.stroke();
+
+        // Move & Draw Player
+        const targetX = player.lane * laneWidth + (laneWidth/2 - 25);
+        player.x += (targetX - player.x) * 0.2; // Smooth lane change
+        
+        ctx.fillStyle = player.color;
+        ctx.fillRect(player.x, player.y, player.w, player.h);
+
+        // Handle Enemies
+        if (Math.random() < 0.02) createEnemy();
+
+        enemies.forEach((enemy, index) => {
+            enemy.y += speed;
+            ctx.fillStyle = enemy.color;
+            ctx.fillRect(enemy.x, enemy.y, enemy.w, enemy.h);
+
+            // Collision Detection
+            if (player.x < enemy.x + enemy.w &&
+                player.x + player.w > enemy.x &&
+                player.y < enemy.y + enemy.h &&
+                player.y + player.h > enemy.y) {
+                gameActive = false;
+                gameOverScreen.style.display = 'block';
+            }
+
+            // Scored
+            if (enemy.y > canvas.height) {
+                enemies.splice(index, 1);
+                score++;
+                scoreElement.innerText = score;
+                speed += 0.1; // Make it harder
+            }
+        });
+
+        requestAnimationFrame(update);
+    }
+
+    update();
+</script>
+</body>
+</html>
